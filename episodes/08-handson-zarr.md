@@ -44,15 +44,27 @@ These datasets can be several terabytes in size. **DO NOT DOWNLOAD THEM LOCALLY.
 
 ## Ensemble forecasts - ECMWF AIFS ENS Icechunk/Zarr
 
-Dynamical.org hosts ECMWF AIFS single and ensemble forecasts (ENS) in Icechunk/Zarr format on AWS S3. It is possible to access the data using the `dynamical.org` API or directly via the S3 url.
+Dynamical.org hosts ECMWF AIFS single and ensemble forecasts (ENS) in Icechunk/Zarr format on AWS S3. The STAC collection points to the current Icechunk repository.
 
-For example, the ECMWF AIFS SINGLE are accessible this way:
-
+Run this block to open the ECMWF AIFS SINGLE dataset and define the helper used later in the lesson.
 
 ```python
+import icechunk
+import pystac
 import xarray as xr
 
-ds = xr.open_zarr("https://data.dynamical.org/ecmwf/aifs-single/forecast/latest.zarr")
+
+def open_aifs_forecast() -> xr.Dataset:
+    collection = pystac.Collection.from_file(
+        "https://stac.dynamical.org/ecmwf-aifs-single-forecast/collection.json"
+    )
+    storage = icechunk.http_storage(collection.assets["icechunk-https"].href)
+    repo = icechunk.Repository.open(storage)
+    session = repo.readonly_session("main")
+    return xr.open_zarr(session.store, chunks="auto", consolidated=False)
+
+
+ds = open_aifs_forecast()
 ds
 ```
 
@@ -124,11 +136,11 @@ If you want to have access to more datasets, you can explore the [dynamical.org 
 The following example integrates cartopy to visualise the sea zonal wind at 10 meters above the surface from the ECMWF AIFS SINGLE dataset:
 
 ```python
-import xarray as xr
 import matplotlib.pyplot as plt
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
-ds = xr.open_zarr("https://data.dynamical.org/ecmwf/aifs-single/forecast/latest.zarr")
+
+ds = open_aifs_forecast()
 wind_u_10m = ds['wind_u_10m'].sel(init_time="2025-01-01",method="nearest").isel(lead_time=0)
 
 plt.figure(figsize=(12, 6))
@@ -449,10 +461,10 @@ Assuming you have opened an AIFS single dataset:
 ::::::::::::::: solution
 
 ```python
-import xarray as xr
 import numpy as np
-# Open the AIFS single dataset
-ds = xr.open_zarr("https://data.dynamical.org/ecmwf/aifs-single/forecast/latest.zarr")
+
+# Open the AIFS single dataset using the helper from above.
+ds = open_aifs_forecast()
 
 # Inspect dimensions and coordinates
 print(ds.dims)
